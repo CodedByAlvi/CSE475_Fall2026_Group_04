@@ -1,0 +1,401 @@
+
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{balance}
+\usepackage{stfloats}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\title{A Comparative Study of Transformer-Based Emotion Classification Across Bengali, Banglish, and English Text}
+\author{
+\begin{tabular}{c@{\hspace{1.15cm}}c}
+\begin{tabular}[t]{c}
+Syed Alve Hossain\\[-1pt]
+{\small 2023-3-60-184}
+\end{tabular}
+&
+\begin{tabular}[t]{c}
+Shahriar Haque\\[-1pt]
+{\small 2023-2-60-138}
+\end{tabular}
+\\[7pt]
+\begin{tabular}[t]{c}
+MD Asif Khan\\[-1pt]
+{\small 2023-3-60-221}
+\end{tabular}
+&
+\begin{tabular}[t]{c}
+Riyadh Hossain\\[-1pt]
+{\small 2023-3-60-262}
+\end{tabular}
+\end{tabular}\\[4pt]
+\IEEEauthorblockA{Department of Computer Science and Engineering\\
+East West University, Dhaka, Bangladesh}\\[2pt]
+{\small CSE475 \quad Section-3 \quad Group-4}
+}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This study compares transformer-based six-class emotion classification across three aligned text representations in a Bengali--Banglish--English dataset. The supplied notebooks process the Bengali-script, Romanized Bengali (Banglish), and English columns independently and fine-tune multilingual BERT (mBERT) with a language-appropriate second model. The selected pairs are mBERT/BanglaBERT for Bengali, mBERT/BanglaBERT for Banglish, and mBERT/RoBERTa for English. The raw workbook contains 80,098 records and four columns; after language-specific cleaning, the notebooks retain 79,372 Bengali, 77,975 Banglish, and 78,512 English records. All tracks use stratified 70/15/15 train/validation/test splits with seed 42. On the held-out test sets, the best Bengali model, BanglaBERT, obtains 70.96\% accuracy and 70.87\% macro-F1. For Banglish, BanglaBERT obtains 60.96\% accuracy and 60.78\% macro-F1, while English RoBERTa obtains 62.27\% and 62.16\%, respectively. Thus, only the Bengali track exceeds the course threshold of 70\% on both metrics. The paper reports the notebook outputs as they stand and discusses comparability, data provenance, and split-design limitations that should be addressed before a publication-grade cross-script study.
+\end{abstract}
+
+\begin{IEEEkeywords}
+emotion classification, Bengali NLP, Banglish, Romanized Bengali, English, mBERT, BanglaBERT, RoBERTa, transformer
+\end{IEEEkeywords}
+
+\section{Introduction}
+Emotion classification assigns a text to an affective category such as anger, disgust, fear, joy, sadness, or surprise. It is relevant to social-media analysis, conversational systems, and the study of public responses. However, emotion is often expressed indirectly, through context, idioms, punctuation, emoji, and culturally specific phrasing. These challenges are especially visible when the same underlying content appears in Bengali script, Romanized Bengali (Banglish), and English.
+
+This project examines the six emotion labels available in the supplied Bengali--Banglish--English dataset. Rather than treating the three columns as interchangeable, we run separate language-specific pipelines and compare the observed results. The mandatory baseline is multilingual BERT (mBERT), which uses bidirectional contextual representations [1]. The second model is selected according to the language row in the course-approved list: BanglaBERT for Bengali, BanglaBERT for Banglish after validation-set candidate screening, and RoBERTa for English [2], [3].
+
+The study makes four contributions: (1) it documents three independent preprocessing pipelines for Bengali, Banglish, and English; (2) it compares six fine-tuned model--language combinations; (3) it reports held-out test accuracy, macro precision, macro recall, macro-F1, weighted-F1, training time, and confusion patterns; and (4) it identifies methodological limitations that must be resolved before claiming controlled cross-script generalization.
+
+\section{Related Work}
+BERT introduced deep bidirectional contextual pretraining and demonstrated that a pretrained encoder can be adapted to downstream tasks by adding a task-specific output layer [1]. mBERT extends this approach across multiple languages and serves as the common baseline in this project. RoBERTa revisited BERT pretraining choices and showed that optimization, data, and training decisions can materially affect downstream performance [2]. It is used as the English Model 2 in the supplied English notebook.
+
+BanglaBERT is a Bengali-focused pretrained language model and was introduced with Bangla language-understanding benchmarks [3]. Its Bengali specialization motivates its use in the Bengali track. In the Banglish notebook, XLM-RoBERTa and MuRIL were also screened as approved code-mixed candidates; XLM-R is a multilingual masked-language model trained on 100 languages [4], while MuRIL was pretrained on Indian languages and transliterated counterparts [5]. The notebook selected BanglaBERT by validation macro-F1, not by test-set performance.
+
+\section{Dataset Description}
+The notebooks use a dataset file named \texttt{Bengali\_Banglish\_80K\_Dataset} with four fields: \texttt{Label}, \texttt{Bengali}, \texttt{Banglish}, and \texttt{English}. The six labels are anger, disgust, fear, joy, sadness, and surprise. The original attached workbook has 80,098 rows. The notebooks point to separate Kaggle input copies for the three tracks; the Banglish notebook reports 80,092 non-null selected text/label rows before conflict and duplicate removal.
+
+\begin{table}[!t]
+\caption{Language-Specific Cleaning and Data Splits}
+\label{tab:data}
+\centering
+\scriptsize
+\begin{tabular}{lrrrr}
+\toprule
+Track & Clean & Train & Val. & Test\\
+\midrule
+Bengali & 79,372 & 55,560 & 11,906 & 11,906\\
+Banglish & 77,975 & 54,582 & 11,696 & 11,697\\
+English & 78,512 & 54,958 & 11,777 & 11,777\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:classdist} summarizes the observed class distribution. Bangla and English counts are taken from the saved notebook outputs or reproduced from the attached workbook using the notebook's English cleaning function. Banglish percentages are reported at the precision printed by its notebook; counts are therefore not reconstructed from rounded percentages.
+
+\begin{table}[!t]
+\caption{Emotion Distribution After Cleaning}
+\label{tab:classdist}
+\centering
+\scriptsize
+\begin{tabular}{lrrr}
+\toprule
+Emotion & Bengali (n) & Banglish (\%) & English (n)\\
+\midrule
+Anger & 15,139 & 19.2 & 14,948\\
+Disgust & 13,078 & 16.7 & 13,052\\
+Fear & 6,989 & 8.2 & 6,999\\
+Joy & 17,798 & 22.6 & 17,247\\
+Sadness & 16,284 & 20.8 & 16,215\\
+Surprise & 10,084 & 12.5 & 10,051\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{overall_test_comparison.png}
+\caption{Held-out test accuracy and macro-F1 for all six model--language runs.}
+\label{fig:overall}
+\end{figure}
+
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.31\textwidth]{eda_bangla.png}\hfill
+\includegraphics[width=0.31\textwidth]{eda_banglish.png}\hfill
+\includegraphics[width=0.31\textwidth]{eda_english.png}
+\caption{Exploratory data analysis outputs saved in the Bengali, Banglish, and English notebooks, respectively.}
+\label{fig:eda}
+\end{figure*}
+
+\section{Preprocessing and Data Splitting}
+Each notebook applies a language-specific cleaning function. The Bengali pipeline selects the Bengali column, removes missing text/labels, strips HTML and URLs, applies Unicode NFC normalization and the BUET Bengali normalizer when available, collapses whitespace, removes all normalized texts with conflicting labels, and deduplicates normalized text. It retains 79,372 records after removing 47 conflict rows (23 unique texts) and 678 duplicate texts; no selected-column nulls were reported.
+
+The Banglish pipeline applies Unicode NFKC normalization and lowercasing, converts emoji to textual descriptions, removes URLs and user mentions, reduces repeated characters, removes most punctuation while retaining question and exclamation marks, and collapses whitespace. The notebook reports 80,092 non-null rows, 150 conflicting-label rows removed, 1,965 duplicate texts removed, and 77,975 final records. These printed counts differ by two from the arithmetic result (80,092 - 150 - 1,965 = 77,977); the discrepancy must be reconciled by rerunning the notebook before publication. The English pipeline removes URLs, email addresses, mentions, and HTML; maps selected emoji to English words; applies NFKC normalization; reduces repeated punctuation and characters; and collapses whitespace. It retains 78,512 records after dropping missing, conflicting, and duplicate text entries.
+
+Labels are encoded into six integer classes. Each track uses a stratified 70/15/15 split with random seed 42. The split counts are listed in Table~\ref{tab:data}. Tokenization is model-specific and uses each pretrained model's own tokenizer. Text is truncated to the maximum sequence length specified in the corresponding notebook.
+
+\section{Methodology}
+All models are fine-tuned for six-way sequence classification. The pretrained encoder produces contextual token representations; a classification head maps the sequence representation to six emotion logits. The predicted class is the index with the largest output logit. mBERT is used in all three tracks. The second models are selected from the course-approved list and are: \texttt{csebuetnlp/banglabert} for Bengali, \texttt{csebuetnlp/banglabert} for Banglish, and \texttt{roberta-base} for English.
+
+For Banglish, the notebook first screens XLM-R, MuRIL, and BanglaBERT using validation macro-F1. The recorded candidate scores are 59.36\%, 60.13\%, and 61.75\%, respectively; therefore BanglaBERT is selected. This is an empirical notebook selection and does not imply that BanglaBERT was pretrained on Romanized Bengali.
+
+\begin{table*}[!t]
+\caption{Final Training Configurations Recorded in the Notebooks}
+\label{tab:hyper}
+\centering
+\scriptsize
+\begin{tabular}{llp{2.1cm}p{2.2cm}p{2.0cm}p{2.2cm}}
+\toprule
+Track & Model & Learning rate & Batch / accumulation & Max length; epochs & Optimizer / schedule / regularization\\
+\midrule
+Bengali & mBERT & $2\times10^{-5}$ & 32 / 1 & 256; max 6, best 6 & AdamW; cosine; warmup 0.10; WD 0.01; class weights; label smoothing 0\\
+Bengali & BanglaBERT & $2\times10^{-5}$ & 32 / 1 & 256; max 6, best 5 & AdamW; cosine; warmup 0.10; WD 0.01; class weights; label smoothing 0\\
+Banglish & mBERT & $2\times10^{-5}$ & 32 / 1 & 192; 12 cap, 7 run & AdamW; linear; warmup 0.10; WD 0.01; no class weights\\
+Banglish & BanglaBERT & $3\times10^{-5}$ & 32 / 1 & 192; 12 cap, 6 run & AdamW; linear; warmup 0.10; WD 0.01; class weights\\
+English & mBERT & $3\times10^{-5}$ & 16 / 2 & 192; 5 & Trainer AdamW; linear; warmup 340 steps; WD 0.01; class weights; smoothing 0.05\\
+English & RoBERTa & $2\times10^{-5}$ & 16 / 2 & 192; 5 & Trainer AdamW; linear; warmup 340 steps; WD 0.01; class weights; smoothing 0.05\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The Bengali notebook uses square-root inverse-frequency class weights calculated from the training split, batch size 32, maximum length 256, six maximum epochs, AdamW, cosine scheduling, 10\% warmup, and early-stopping patience two. The Banglish notebook uses batch size 32, AdamW, linear scheduling, 10\% warmup, and early-stopping patience two; the selected final runs use maximum length 192 and the learning rates and class-weight settings in Table~\ref{tab:hyper}. The English notebook uses batch size 16 with gradient accumulation of two, maximum length 192, five epochs, balanced class weights, label smoothing 0.05, weight decay 0.01, and 340 warmup steps. All three notebooks report Tesla T4 hardware.
+
+\section{Results}
+Table~\ref{tab:results} reports the saved held-out test results. English macro precision, macro recall, and weighted-F1 are calculated from the confusion matrices embedded in the notebook output; the English notebook directly prints test accuracy and macro-F1 and saves its detailed classification report. The other metrics are taken from the notebook's printed evaluation tables.
+
+\begin{table*}[!t]
+\caption{Held-Out Test Results}
+\label{tab:results}
+\centering
+\scriptsize
+\begin{tabular}{llrrrrrr}
+\toprule
+Language & Model & Accuracy & Macro-P & Macro-R & Macro-F1 & Weighted-F1 & Time (min)\\
+\midrule
+Bengali & mBERT & 63.06 & 62.26 & 63.31 & 62.69 & 62.97 & 59.13\\
+Bengali & BanglaBERT & \textbf{70.96} & \textbf{71.27} & \textbf{70.52} & \textbf{70.87} & \textbf{71.00} & 33.40\\
+Banglish & mBERT & 59.03 & 60.91 & 57.30 & 58.60 & 59.02 & 54.2\\
+Banglish & BanglaBERT & 60.96 & 61.58 & 60.25 & 60.78 & 60.99 & 45.0\\
+English & mBERT & 60.67 & 59.96 & 60.88 & 60.34 & 60.56 & 67.90\\
+English & RoBERTa & 62.27 & 61.91 & 62.65 & 62.16 & 62.01 & 58.32\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+BanglaBERT is the strongest model in the Bengali track and the only model across the six runs to exceed 70\% on both test accuracy and macro-F1. In Banglish, BanglaBERT improves over mBERT by 1.93 percentage points in accuracy and 2.18 points in macro-F1, but remains below the threshold. In English, RoBERTa improves over mBERT by 1.60 points in accuracy and 1.82 points in macro-F1, also remaining below the threshold. These results should be interpreted as language-track outcomes, not as a controlled test of cross-lingual transfer.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{selected_model_per_class_f1.png}
+\caption{Per-class F1 for the selected Model 2 in each language track.}
+\label{fig:classf1}
+\end{figure}
+
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.31\textwidth]{loss_bangla_mbert.png}\hfill
+\includegraphics[width=0.31\textwidth]{loss_banglabert.png}\hfill
+\includegraphics[width=0.31\textwidth]{loss_banglish_mbert.png}\\[2pt]
+\includegraphics[width=0.31\textwidth]{loss_banglish_banglabert.png}\hfill
+\includegraphics[width=0.31\textwidth]{loss_english_mbert.png}\hfill
+\includegraphics[width=0.31\textwidth]{loss_english_roberta.png}
+\caption{Training and validation loss histories for all six model--language runs. English training-loss points are means of logged step-level losses grouped by epoch; validation points are epoch-end values.}
+\label{fig:loss}
+\end{figure*}
+\section{Comparison and Error Analysis}
+The Bengali BanglaBERT confusion matrix shows the largest remaining confusions between sadness and anger (387 sadness examples predicted as anger), anger and disgust (334 anger examples predicted as disgust), and anger and sadness (330). In Banglish, the selected BanglaBERT model most frequently confuses anger with disgust (480), sadness with anger (422), and anger with sadness (410). In English RoBERTa, sadness-to-anger (473) and anger-to-disgust (462) are prominent off-diagonal errors. These patterns suggest overlap between negative emotion categories and the difficulty of assigning a single label to context-dependent text.
+
+For Bengali, BanglaBERT improves F1 in all six classes relative to mBERT; joy is the strongest class (85.78\% F1) and anger is the weakest (59.77\%). For Banglish, joy remains the strongest class for both models, while anger and disgust are more difficult. For English RoBERTa, joy has the highest class F1 (77.77\%), while anger is lowest (49.31\%). The class imbalance is non-uniform, with fear the smallest class in each cleaned track, so macro-F1 is important alongside accuracy.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{all_six_confusion_matrices.png}
+\caption{Six held-out test confusion matrices reproduced from the notebook outputs.}
+\label{fig:cms}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{overall_test_comparison.png}
+\caption{Comparison of test accuracy and macro-F1 across all model--language pairs.}
+\label{fig:compare}
+\end{figure}
+
+
+\subsection{Per-Class Performance}
+Table~\ref{tab:classf1} gives the class-wise F1 scores for the selected second model in each language track. Joy is the strongest class in all three tracks, while anger is the weakest. Fear and surprise are recognized more consistently than the most difficult negative-emotion categories in the Banglish and English tracks.
+
+\begin{table}[!t]
+\caption{Per-Class F1 of the Selected Model 2 (\%)}
+\label{tab:classf1}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}
+\toprule
+Emotion & Bengali & Banglish & English\\
+\midrule
+Anger & 59.77 & 47.58 & 49.31\\
+Disgust & 65.45 & 55.50 & 58.12\\
+Fear & 72.34 & 63.22 & 66.06\\
+Joy & 85.78 & 77.73 & 77.77\\
+Sadness & 66.44 & 57.25 & 56.13\\
+Surprise & 75.44 & 63.40 & 65.60\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The difference between the strongest and weakest classes is substantial. For example, Bengali BanglaBERT achieves 85.78\% F1 for joy but 59.77\% for anger. In English, RoBERTa achieves 77.77\% for joy and 49.31\% for anger. This indicates that overall accuracy alone would hide important differences in class-level behavior. Macro-F1 gives each emotion equal weight and therefore provides a more balanced view when class supports are unequal.
+
+\subsection{Training Efficiency and Loss Behaviour}
+The selected Model 2 also completes the recorded training runs in less time than mBERT in each track. Bengali BanglaBERT takes 33.40 minutes compared with 59.13 minutes for mBERT; Banglish BanglaBERT takes 45.0 minutes compared with 54.2 minutes; and English RoBERTa takes 58.32 minutes compared with 67.90 minutes. The relative changes are summarized in Table~\ref{tab:delta}. These are observed notebook runtimes on the reported Tesla T4 environment, not a controlled benchmark of model speed: sequence lengths, learning rates, and training configurations differ.
+
+\begin{table}[!t]
+\caption{Model 2 Improvement Over mBERT}
+\label{tab:delta}
+\centering
+\scriptsize
+\begin{tabular}{lrrr}
+\toprule
+Track & Accuracy & Macro-F1 & Runtime\\
+\midrule
+Bengali & +7.90 pp & +8.18 pp & -43.5\%\\
+Banglish & +1.93 pp & +2.18 pp & -17.0\%\\
+English & +1.60 pp & +1.82 pp & -14.1\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The loss plots show decreasing training loss across the runs. In the Bengali runs, validation loss reaches an early low point and then rises while training loss continues to fall, which is consistent with overfitting after the best validation epoch. The Banglish plots show a similar widening between training and validation loss. In the English runs, training loss continues to decline while validation loss changes only slightly. These observations support the use of validation-based model selection and early stopping; they do not justify selecting a checkpoint using test-set results.
+
+\subsection{Cross-Track Interpretation}
+The best observed result belongs to Bengali, followed by English and then Banglish. This ordering is descriptive only. It cannot be interpreted as a direct ranking of the intrinsic difficulty of the three languages because each track has its own cleaning pipeline and independently generated split. Banglish additionally uses Romanized spellings with non-standardized transliteration, which may create multiple surface forms for similar words. A shared source-record split and a transliteration-aware normalization experiment would be useful next steps, but their effect has not been measured in the current notebooks.
+
+
+\section{Why the Models Do Not Achieve Higher Accuracy}
+The results do not indicate that every model failed: Bengali BanglaBERT narrowly exceeds the course target with 70.96\% test accuracy and 70.87\% macro-F1. However, Banglish BanglaBERT reaches 60.96\% and 60.78\%, while English RoBERTa reaches 62.27\% and 62.16\%. The evidence in the supplied workbook and notebooks points to several possible contributors. These observations explain plausible limitations; they do not establish that any single factor caused a specific percentage-point loss.
+
+\subsection{Ambiguous Emotion Labels and Annotation Noise}
+The task requires one of six labels (anger, disgust, fear, joy, sadness, and surprise), although real messages can express more than one emotion or require conversational context. The Bengali notebook reports 23 conflicting-text groups involving 47 rows. The Banglish notebook removes 150 rows whose normalized text has more than one label. Reapplying the English notebook's cleaning procedure to the supplied workbook identifies 85 conflicting-text groups involving 222 rows. The English preprocessing audit includes short examples such as ``Thank you'' assigned to both anger and joy, ``shame'' assigned to disgust and sadness, and ``lies'' assigned to anger and disgust. Such cases suggest that the label may depend on context or annotator interpretation. Removing conflicts prevents contradictory copies from entering training, but it does not correct other uncertain labels that have only one recorded annotation. The supplied files do not document an annotation manual, annotator agreement, or the context available to annotators.
+
+\subsection{Class Imbalance and Emotion Overlap}
+All three cleaned tracks have a similar class pattern: joy is the largest class (approximately 22--23\%), whereas fear is the smallest (approximately 8--9\%). The largest-to-smallest class ratio is about 2.5--2.8 to 1. This is moderate rather than extreme imbalance, but it can still make minority-class learning harder and makes macro-F1 especially important. The confusion matrices show that the remaining errors are not random: Bengali has 387 sadness examples predicted as anger and 334 anger examples predicted as disgust; Banglish has 480 anger examples predicted as disgust and 422 sadness examples predicted as anger; English has 473 sadness examples predicted as anger and 462 anger examples predicted as disgust. These patterns are consistent with overlapping negative-emotion vocabulary and context-sensitive labels. Class weighting can change the learning emphasis, but it cannot resolve ambiguous ground-truth labels.
+
+\subsection{Romanized Banglish and Tokenization Mismatch}
+Banglish is Bengali expressed in Roman characters, often with non-standard spelling and transliteration. The Banglish cleaning code lowercases text, applies NFKC normalization, converts emoji to text descriptions, removes URLs and mentions, reduces repeated characters, and removes most punctuation. It does not establish a canonical transliteration mapping for alternative spellings of the same Bengali word. As a result, semantically equivalent words can remain lexically different and may be split into different sub-word sequences. This is a particular concern because BanglaBERT is Bengali-script-focused, whereas the input is Romanized. In the notebook's validation screening, BanglaBERT obtained 61.75\% macro-F1, ahead of MuRIL (60.13\%) and XLM-R (59.36\%), so it was selected according to the stated validation rule. Its test macro-F1 was 60.78\%. The result does not prove that BanglaBERT is the best general-purpose Banglish model; a larger, controlled comparison of transliteration-aware and multilingual models is still needed.
+
+\subsection{Long-Text Tail and Truncation Risk}
+The text-length distributions contain a small number of unusually long records. The Bengali notebook reports a 95th-percentile length of 45 words, a 99th-percentile length of 79 words, and a maximum of 609 words. The Banglish notebook reports a median of 16 words and a maximum of 971 words after its cleaning procedure. Reapplying the English cleaning function gives a 95th-percentile length of 52 words, a 99th percentile of 91 words, and a maximum of 735 words. The models use maximum sequence lengths of 256 tokens for Bengali and 192 tokens for Banglish and English. Word counts and sub-word token counts are not equivalent, so these maxima do not show how many samples were actually truncated. They do, however, identify a long-text tail that should be measured directly using each model's tokenizer; important emotional context near the end of a long message may otherwise be discarded.
+
+\subsection{Overfitting and Unequal Training Setups}
+The training logs provide evidence that additional epochs do not automatically improve generalization. In one Banglish mBERT run, training loss falls from 1.4450 at epoch 1 to 0.2371 by epoch 9, while validation loss rises from 1.2363 to 1.8080. For the Banglish BanglaBERT candidate run, validation macro-F1 peaks at 61.75\% at epoch 4 and falls to 60.60\% by epoch 6 as validation loss increases. English RoBERTa validation macro-F1 peaks at 62.66\% at epoch 4 and falls to 61.93\% at epoch 5, with validation loss rising from 1.039 to 1.067. These patterns are consistent with overfitting after the best validation epoch and support checkpoint selection by validation macro-F1 and early stopping. In addition, the language tracks do not use identical maximum lengths, batch sizes, class-weight settings, learning-rate schedules, or epoch limits. Therefore, cross-language score differences cannot be attributed to language or architecture alone.
+
+\subsection{Dataset Documentation and Cross-Language Comparability}
+The workbook provides aligned Bengali, Banglish, and English columns, but the supplied files do not identify the original dataset creator, collection procedure, translation process, or licence. If the English column contains translations rather than naturally authored English, translation may alter idioms or emotional intensity; the available files do not establish which is the case. The notebooks also clean each language separately and generate independent stratified splits. Although a preprocessing notebook introduces a source-row identifier, the model notebooks do not demonstrate that one shared group-disjoint split was reused across all three language views. This prevents a strict matched-record comparison and makes cross-language conclusions less certain.
+
+\begin{table}[!t]
+\caption{Cleaning Issues Recorded for the Three Language Tracks}
+\label{tab:dataissues}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+Track & Missing & Conflict rows & Duplicates & Final rows\\
+\midrule
+Bengali & 0 & 47 & 678 & 79,372\\
+Banglish & 6 & 150 & 1,965 & 77,975\\
+English & 0 & 222 & 1,359 & 78,512\\
+\bottomrule
+\end{tabular}
+\end{table}
+\textit{Note:} Bengali and Banglish counts are taken from their saved notebook outputs. English counts were reproduced by applying the English model notebook's cleaning function to the supplied workbook. The Banglish notebook's printed counts contain a two-row arithmetic discrepancy: 80,092 initial non-null rows minus 150 conflict rows and 1,965 duplicates equals 77,977, whereas the notebook reports 77,975 final rows. This should be reconciled by rerunning the preprocessing cell.
+
+\subsection{What Should Be Improved Next}
+The most useful next steps are to (1) manually review conflicting and uncertain labels and document an annotation guide; (2) measure the percentage of texts truncated by each tokenizer and test longer limits using validation data; (3) compare Banglish normalization strategies and approved code-mixed models on the same source-row split and training budget; (4) preserve source-row IDs and reuse one group-disjoint split across language views; and (5) run multiple random seeds and an external test set. These steps target data quality and evaluation reliability rather than simply increasing the number of epochs.
+
+\section{Limitations and Threats to Validity}
+First, the three notebooks independently clean and split their language columns. The source workbook appears to contain aligned Bengali, Banglish, and English versions of records, but the notebooks do not preserve a shared source-row identifier through cleaning and splitting. Therefore, the current outputs do not establish group-disjoint cross-language splits. A publication-grade comparison should create one source-record group split before deriving all three language views, then reuse the exact source IDs in train, validation, and test for every language.
+
+Second, the notebooks use different input copies, preprocessing rules, maximum sequence lengths, optimization schedules, and class-weight settings. The observed score differences therefore cannot be attributed solely to language or model architecture. Third, the notebooks use a single seed and no external test set; multi-seed confidence intervals and an independent evaluation corpus are needed. Fourth, the original dataset creator, canonical public URL, and licence are not identified in the supplied notebooks. These must be verified before public redistribution or publication. Fifth, the English loss plots in this report are reconstructed from logged training-step losses and epoch-end validation losses; the source notebook did not embed a dedicated loss-curve figure. Finally, the course brief describes sentiment/topic classification examples, whereas the notebooks implement six-class emotion classification; the instructor should confirm that this task framing is approved for the assigned dataset.
+
+\section{Conclusion}
+This extended comparison evaluates mBERT and the selected second model on Bengali, Banglish, and English text. The strongest result is obtained by BanglaBERT on Bengali, with 70.96\% test accuracy and 70.87\% macro-F1. BanglaBERT is also the selected Model 2 for Banglish, where it achieves 60.96\% accuracy and 60.78\% macro-F1. RoBERTa is the best English model, reaching 62.27\% accuracy and 62.16\% macro-F1. The course performance threshold is met only by the Bengali track. Future work should standardize the data source, preserve source-record IDs, create group-disjoint shared splits, run multiple seeds, add an external test set, and investigate transliteration-aware models for Banglish.
+
+
+\section{Future Work}
+The next experiment should preserve a stable source-record identifier before any language-specific cleaning. A single group-disjoint train/validation/test assignment can then be created once and reused for the Bengali, Banglish, and English views. This would make the three tracks more directly comparable and reduce the risk that parallel versions of the same original record appear in different splits. The current notebooks do not provide evidence that this shared split has been applied.
+
+For Banglish, future experiments should examine spelling and transliteration variation explicitly. A normalization stage could map common alternative Romanized spellings to consistent forms while preserving meaning-bearing punctuation and emoji. The resulting pipeline should be compared against the existing cleaning method using the same source rows and split. Model comparisons should also include the approved code-mixed candidates under a common training budget, rather than comparing scores produced with different sequence lengths and optimization settings.
+
+Finally, each track should be evaluated across multiple random seeds and, where possible, on an independently collected test set. Reporting the mean and variation of accuracy and macro-F1 would show whether the observed differences are stable. An ablation study could isolate the effects of class weighting, text normalization, sequence length, and early stopping. A small human review of misclassified examples would also help distinguish genuine label ambiguity from spelling, context, or annotation problems. These steps are recommendations for future work; they have not been carried out in the supplied notebooks.
+
+\section*{Group Contributions and Work Allocation}
+Each member is assigned two language tracks and one portion of the report. The responsibilities are organized below.
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{0pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}p{0.98in}@{\hspace{0.12in}}p{2.25in}@{}}
+\toprule
+\textbf{Member} & \textbf{Assigned contributions}\\
+\midrule
+\begin{minipage}[t]{0.98in}\vspace{0pt}
+Syed Alve Hossain\\[-1pt]
+2023-3-60-184
+\end{minipage}
+&
+\begin{minipage}[t]{2.25in}\vspace{0pt}
+Language tracks: Banglish, English\par
+Report portion -- Part 2: Methodology, Results, training efficiency, cross-track interpretation, and reference verification.
+\end{minipage}
+\\[2pt]
+
+\begin{minipage}[t]{0.98in}\vspace{0pt}
+Shahriar Haque\\[-1pt]
+2023-2-60-138
+\end{minipage}
+&
+\begin{minipage}[t]{2.25in}\vspace{0pt}
+Language tracks: Bengali, English\par
+Report portion -- Part 4: Overfitting, dataset documentation, recommended improvements, Conclusion, Future Work, and project-link verification.
+\end{minipage}
+\\[2pt]
+
+\begin{minipage}[t]{0.98in}\vspace{0pt}
+MD Asif Khan\\[-1pt]
+2023-3-60-221
+\end{minipage}
+&
+\begin{minipage}[t]{2.25in}\vspace{0pt}
+Language tracks: Bengali, Banglish\par
+Report portion -- Part 1: Introduction, Related Work, Dataset Description, Preprocessing, and Per-Class Performance.
+\end{minipage}
+\\[2pt]
+
+\begin{minipage}[t]{0.98in}\vspace{0pt}
+Riyadh Hossain\\[-1pt]
+2023-3-60-262
+\end{minipage}
+&
+\begin{minipage}[t]{2.25in}\vspace{0pt}
+Language tracks: Bengali, Banglish\par
+Report portion -- Part 3: Label ambiguity, class imbalance, Banglish tokenization, long-text truncation, and Limitations and Threats to Validity.
+\end{minipage}
+\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{Project Links}
+\noindent Kaggle (Bengali): \href{https://www.kaggle.com/code/harleyz/bangla-clasification-v4}{Bangla Classification V4}\\
+\noindent Kaggle (English): \href{https://www.kaggle.com/code/shahriar2703/eng-finale}{Eng Finale}\\
+\noindent Kaggle (Banglish): \href{https://www.kaggle.com/code/mdasifkhan92/banglish-v3}{Banglish V3}\\
+\noindent GitHub repository: \href{https://github.com/CodedByAlvi/CSE475_Fall2026_Group_04.git}{CSE475\_Fall2026\_Group\_04}\\
+\noindent Dataset: \href{https://data.mendeley.com/datasets/4dnrwbxt8n/2}{Mendeley Data (Version 2)}
+
+\begin{thebibliography}{00}
+\bibitem{bert} J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova, ``BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding,'' in \emph{Proc. NAACL-HLT}, 2019, pp. 4171--4186, doi: 10.18653/v1/N19-1423.
+\bibitem{roberta} Y. Liu \emph{et al.}, ``RoBERTa: A Robustly Optimized BERT Pretraining Approach,'' arXiv:1907.11692, 2019.
+\bibitem{banglabert} A. Bhattacharjee \emph{et al.}, ``BanglaBERT: Language Model Pretraining and Benchmarks for Low-Resource Language Understanding Evaluation in Bangla,'' in \emph{Findings of NAACL}, 2022, pp. 1318--1327, doi: 10.18653/v1/2022.findings-naacl.98.
+\bibitem{xlmr} A. Conneau \emph{et al.}, ``Unsupervised Cross-lingual Representation Learning at Scale,'' in \emph{Proc. ACL}, 2020, pp. 8440--8451, doi: 10.18653/v1/2020.acl-main.747.
+\bibitem{muril} S. Khanuja \emph{et al.}, ``MuRIL: Multilingual Representations for Indian Languages,'' arXiv:2103.10730, 2021.
+\bibitem{dataset} ``Bengali\_Banglish\_80K\_Dataset,'' Mendeley Data, Version 2, 2026. [Online]. Available: \url{https://data.mendeley.com/datasets/4dnrwbxt8n/2}. Accessed: Dec. 8, 2026.
+\end{thebibliography}
+\balance
+\end{document}
